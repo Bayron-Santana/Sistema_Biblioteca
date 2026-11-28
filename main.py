@@ -2,646 +2,256 @@
 import flet as ft
 from biblioteca import Biblioteca
 
-
 AZUL = "#2563EB"
-AZUL_OSCURO = "#172554"
-FONDO = "#F4F7FC"
+FONDO = "#F1F5F9"
 BLANCO = "#FFFFFF"
 GRIS = "#64748B"
+ROJO = "#B91C1C"
 VERDE = "#15803D"
-ROJO = "#DC2626"
+BORDE = "#E2E8F0"
 
 
 def main(page: ft.Page):
     page.title = "Biblioteca | Sistema de Gestión"
     page.theme_mode = ft.ThemeMode.LIGHT
-    page.theme = ft.Theme(color_scheme_seed=AZUL)
     page.bgcolor = FONDO
     page.padding = 0
-    page.window.width = 1150
-    page.window.height = 780
-    page.window.min_width = 800
-    page.window.min_height = 600
+    page.window.width, page.window.height = 1250, 800
 
     biblioteca = Biblioteca()
-    seccion_actual = {"nombre": "Inicio"}
-
-    contenido = ft.Column(
-        spacing=18,
-        scroll=ft.ScrollMode.AUTO,
-        expand=True,
-    )
-
+    contenido = ft.Column(expand=True, scroll=ft.ScrollMode.AUTO, spacing=18)
     mensaje = ft.Text(size=14)
-    menu_botones = []
+    botones_menu = []
 
-    def mostrar_mensaje(texto, correcto=True):
+    def avisar(texto, correcto=True):
         mensaje.value = texto
         mensaje.color = VERDE if correcto else ROJO
         page.update()
 
-    def tarjeta_estadistica(icono, etiqueta, valor, color):
-        return ft.Container(
-            expand=True,
-            padding=20,
-            bgcolor=BLANCO,
-            border=ft.Border.all(1, "#E2E8F0"),
-            border_radius=14,
-            content=ft.Column(
-                spacing=10,
-                controls=[
-                    ft.Icon(icono, color=color, size=30),
-                    ft.Text(etiqueta, color=GRIS, size=13),
-                    ft.Text(str(valor), size=28,
-                            weight=ft.FontWeight.BOLD,
-                            color=AZUL_OSCURO),
-                ],
-            ),
-        )
+    def confirmar(titulo, detalle, accion, actualizar):
+        def cerrar(e):
+            page.pop_dialog()
 
-    def encabezado(titulo, descripcion, icono):
+        def borrar(e):
+            page.pop_dialog()
+            resultado = accion()
+            avisar(resultado, "correctamente." in resultado.lower())
+            actualizar()
+            page.update()
+
+        page.show_dialog(ft.AlertDialog(
+            modal=True,
+            title=ft.Text(titulo),
+            content=ft.Text(detalle),
+            actions=[
+                ft.TextButton("Cancelar", on_click=cerrar),
+                ft.TextButton("Borrar", on_click=borrar),
+            ],
+        ))
+
+    def encabezado(titulo, descripcion):
         return [
-            ft.Row(
-                spacing=12,
-                controls=[
-                    ft.Container(
-                        content=ft.Icon(icono, color=AZUL, size=30),
-                        padding=12,
-                        bgcolor="#DBEAFE",
-                        border_radius=12,
-                    ),
-                    ft.Column(
-                        expand=True,
-                        spacing=4,
-                        controls=[
-                            ft.Text(
-                                titulo,
-                                size=27,
-                                weight=ft.FontWeight.BOLD,
-                                color=AZUL_OSCURO,
-                            ),
-                            ft.Text(descripcion, size=13, color=GRIS),
-                        ],
-                    ),
-                ],
-            ),
-            ft.Divider(color="#E2E8F0"),
+            ft.Text(titulo, size=29, weight=ft.FontWeight.BOLD, color="#0F172A"),
+            ft.Text(descripcion, size=13, color=GRIS),
+            ft.Divider(color="#334155"),
         ]
 
-    def tarjeta_registro(titulo, subtitulo, icono, color, detalles):
+    def tarjeta(titulo, detalles, acciones=None):
+        controles = [ft.Text(titulo, size=19, weight=ft.FontWeight.BOLD, color="#0F172A")]
+        controles.extend(detalles)
+        if acciones:
+            controles.append(ft.Row(controls=acciones, wrap=True))
         return ft.Container(
-            padding=16,
-            bgcolor=BLANCO,
-            border=ft.Border.all(1, "#E2E8F0"),
-            border_radius=12,
-            content=ft.Row(
-                spacing=14,
-                controls=[
-                    ft.Container(
-                        content=ft.Icon(icono, color=color, size=28),
-                        padding=12,
-                        bgcolor="#EFF6FF",
-                        border_radius=10,
-                    ),
-                    ft.Column(
-                        expand=True,
-                        spacing=5,
-                        controls=[
-                            ft.Text(
-                                titulo,
-                                size=17,
-                                weight=ft.FontWeight.BOLD,
-                                color=AZUL_OSCURO,
-                            ),
-                            ft.Text(subtitulo, size=13, color=GRIS),
-                            *detalles,
-                        ],
-                    ),
-                ],
-            ),
+            padding=20, bgcolor=BLANCO, border=ft.Border.all(1, "#D7E0EC"),
+            border_radius=14, content=ft.Column(spacing=10, controls=controles),
         )
-
-    def cambiar_seccion(nombre, icono, funcion):
-        seccion_actual["nombre"] = nombre
-
-        for boton, nombre_boton in menu_botones:
-            boton.bgcolor = AZUL if nombre_boton == nombre else AZUL_OSCURO
-            boton.color = BLANCO if nombre_boton == nombre else "#CBD5E1"
-
-        funcion()
-        page.update()
 
     def mostrar_inicio():
-        libros_prestados = sum(
-            1 for libro in biblioteca.libros
-            if libro.estado == "Prestado"
-        )
-
-        disponibles = sum(
-            1 for libro in biblioteca.libros
-            if libro.estado == "Disponible"
-        )
-
-        contenido.controls = encabezado(
-            "Panel principal",
-            "Resumen general de tu biblioteca.",
-            ft.Icons.DASHBOARD_ROUNDED,
-        ) + [
-            ft.Row(
-                spacing=12,
-                controls=[
-                    tarjeta_estadistica(
-                        ft.Icons.MENU_BOOK_ROUNDED,
-                        "Total de libros",
-                        len(biblioteca.libros),
-                        AZUL,
-                    ),
-                    tarjeta_estadistica(
-                        ft.Icons.PEOPLE_ROUNDED,
-                        "Clientes",
-                        len(biblioteca.clientes),
-                        "#7C3AED",
-                    ),
-                ],
-            ),
-            ft.Row(
-                spacing=12,
-                controls=[
-                    tarjeta_estadistica(
-                        ft.Icons.CHECK_CIRCLE_ROUNDED,
-                        "Disponibles",
-                        disponibles,
-                        VERDE,
-                    ),
-                    tarjeta_estadistica(
-                        ft.Icons.SWAP_HORIZ_ROUNDED,
-                        "Prestados",
-                        libros_prestados,
-                        "#D97706",
-                    ),
-                ],
-            ),
-            ft.Container(
-                padding=20,
-                bgcolor=BLANCO,
-                border=ft.Border.all(1, "#E2E8F0"),
-                border_radius=14,
-                content=ft.Column(
-                    spacing=10,
-                    controls=[
-                        ft.Text(
-                            "Bienvenido a tu biblioteca",
-                            size=20,
-                            weight=ft.FontWeight.BOLD,
-                            color=AZUL_OSCURO,
-                        ),
-                        ft.Text(
-                            "Registra libros y clientes, consulta el "
-                            "inventario y administra préstamos y devoluciones.",
-                            color=GRIS,
-                        ),
-                        ft.Row(
-                            wrap=True,
-                            controls=[
-                                ft.Icon(ft.Icons.SECURITY_ROUNDED,
-                                        color=AZUL),
-                                ft.Text(
-                                    "Sistema de gestión bibliotecaria",
-                                    color=AZUL,
-                                    weight=ft.FontWeight.BOLD,
-                                ),
-                            ],
-                        ),
-                    ],
-                ),
-            ),
+        disponibles = sum(l.estado == "Disponible" for l in biblioteca.libros)
+        prestados = sum(l.estado == "Prestado" for l in biblioteca.libros)
+        contenido.controls = encabezado("Inicio", "Resumen de la biblioteca") + [
+            tarjeta("Resumen", [
+                ft.Text(f"Libros registrados: {len(biblioteca.libros)}"),
+                ft.Text(f"Libros disponibles: {disponibles}"),
+                ft.Text(f"Libros prestados: {prestados}"),
+                ft.Text(f"Clientes registrados: {len(biblioteca.clientes)}"),
+                ft.Text(f"Registros en el historial: {len(biblioteca.prestamos)}"),
+            ])
         ]
         mensaje.value = ""
 
     def mostrar_registro_libro():
-        titulo = ft.TextField(
-            label="Título del libro",
-            prefix_icon=ft.Icons.MENU_BOOK,
-            border_radius=10,
-        )
-        autor = ft.TextField(
-            label="Autor",
-            prefix_icon=ft.Icons.PERSON_OUTLINE,
-            border_radius=10,
-        )
-        isbn = ft.TextField(
-            label="ISBN único",
-            prefix_icon=ft.Icons.QR_CODE,
-            border_radius=10,
-        )
+        titulo = ft.TextField(label="Título")
+        autor = ft.TextField(label="Autor")
+        isbn = ft.TextField(label="ISBN")
 
         def guardar(e):
-            if not all(
-                campo.value and campo.value.strip()
-                for campo in [titulo, autor, isbn]
-            ):
-                mostrar_mensaje("Completa todos los campos.", False)
+            if not all(c.value and c.value.strip() for c in (titulo, autor, isbn)):
+                avisar("Completa todos los campos.", False)
                 return
+            resultado = biblioteca.registrar_libro(titulo.value.strip(), autor.value.strip(), isbn.value.strip())
+            avisar(resultado, resultado == "Libro registrado correctamente.")
+            if resultado == "Libro registrado correctamente.":
+                titulo.value = autor.value = isbn.value = ""
+                page.update()
 
-            resultado = biblioteca.registrar_libro(
-                titulo.value.strip(),
-                autor.value.strip(),
-                isbn.value.strip(),
-            )
-            mostrar_mensaje(
-                resultado,
-                resultado == "Libro registrado correctamente.",
-            )
-
-        contenido.controls = encabezado(
-            "Registrar libro",
-            "Añade un nuevo libro al inventario.",
-            ft.Icons.ADD_CIRCLE_ROUNDED,
-        ) + [
-            ft.Container(
-                padding=22,
-                bgcolor=BLANCO,
-                border=ft.Border.all(1, "#E2E8F0"),
-                border_radius=14,
-                content=ft.Column(
-                    spacing=16,
-                    controls=[
-                        titulo,
-                        autor,
-                        isbn,
-                        ft.Button(
-                            content="Guardar libro",
-                            icon=ft.Icons.SAVE_ROUNDED,
-                            on_click=guardar,
-                            bgcolor=AZUL,
-                            color=BLANCO,
-                        ),
-                        mensaje,
-                    ],
-                ),
-            ),
+        contenido.controls = encabezado("Registrar libro", "Introduce los datos del libro") + [
+            tarjeta("Datos del libro", [titulo, autor, isbn, ft.Button("Guardar libro", on_click=guardar), mensaje])
         ]
         mensaje.value = ""
 
     def mostrar_libros():
-        controles = encabezado(
-            "Inventario de libros",
-            "Consulta los libros registrados y su estado.",
-            ft.Icons.LIBRARY_BOOKS_ROUNDED,
-        )
-
+        controles = encabezado("Inventario", "Libros registrados en el sistema")
         if not biblioteca.libros:
-            controles.append(
-                ft.Text("Todavía no hay libros registrados.", color=GRIS)
-            )
-
+            controles.append(ft.Text("No hay libros registrados.", color=GRIS))
         for libro in biblioteca.libros:
-            color_estado = VERDE if libro.estado == "Disponible" else "#D97706"
-
-            controles.append(
-                tarjeta_registro(
-                    libro.titulo,
-                    f"Autor: {libro.autor}",
-                    ft.Icons.MENU_BOOK_ROUNDED,
-                    AZUL,
-                    [
-                        ft.Text(f"ISBN: {libro.isbn}", color=GRIS),
-                        ft.Container(
-                            padding=8,
-                            bgcolor="#F1F5F9",
-                            border_radius=8,
-                            content=ft.Text(
-                                f"Estado: {libro.estado}",
-                                color=color_estado,
-                                weight=ft.FontWeight.BOLD,
-                            ),
-                        ),
-                    ],
-                )
-            )
-
+            controles.append(tarjeta(
+                libro.titulo,
+                [ft.Text(f"Autor: {libro.autor}"), ft.Text(f"ISBN: {libro.isbn}"), ft.Text(f"Estado: {libro.estado}")],
+                [ft.TextButton("Borrar", on_click=lambda e, i=libro.isbn: confirmar(
+                    "Borrar libro", "¿Deseas borrar este libro? Los libros con préstamos en el historial no se pueden eliminar.",
+                    lambda: biblioteca.borrar_libro(i), mostrar_libros))]
+            ))
         contenido.controls = controles
         mensaje.value = ""
 
     def mostrar_registro_cliente():
-        nombre = ft.TextField(
-            label="Nombre",
-            prefix_icon=ft.Icons.PERSON_OUTLINE,
-            border_radius=10,
-        )
-        apellido = ft.TextField(
-            label="Apellido",
-            prefix_icon=ft.Icons.PERSON,
-            border_radius=10,
-        )
-        cedula = ft.TextField(
-            label="Cédula o ID único",
-            prefix_icon=ft.Icons.BADGE_OUTLINED,
-            border_radius=10,
-        )
+        nombre = ft.TextField(label="Nombre")
+        apellido = ft.TextField(label="Apellido")
+        cedula = ft.TextField(label="Cédula o ID")
 
         def guardar(e):
-            if not all(
-                campo.value and campo.value.strip()
-                for campo in [nombre, apellido, cedula]
-            ):
-                mostrar_mensaje("Completa todos los campos.", False)
+            if not all(c.value and c.value.strip() for c in (nombre, apellido, cedula)):
+                avisar("Completa todos los campos.", False)
                 return
+            resultado = biblioteca.registrar_cliente(nombre.value.strip(), apellido.value.strip(), cedula.value.strip())
+            avisar(resultado, resultado == "Cliente registrado correctamente.")
+            if resultado == "Cliente registrado correctamente.":
+                nombre.value = apellido.value = cedula.value = ""
+                page.update()
 
-            resultado = biblioteca.registrar_cliente(
-                nombre.value.strip(),
-                apellido.value.strip(),
-                cedula.value.strip(),
-            )
-            mostrar_mensaje(
-                resultado,
-                resultado == "Cliente registrado correctamente.",
-            )
-
-        contenido.controls = encabezado(
-            "Registrar cliente",
-            "Registra a un nuevo usuario de la biblioteca.",
-            ft.Icons.PERSON_ADD_ALT_1_ROUNDED,
-        ) + [
-            ft.Container(
-                padding=22,
-                bgcolor=BLANCO,
-                border=ft.Border.all(1, "#E2E8F0"),
-                border_radius=14,
-                content=ft.Column(
-                    spacing=16,
-                    controls=[
-                        nombre,
-                        apellido,
-                        cedula,
-                        ft.Button(
-                            content="Guardar cliente",
-                            icon=ft.Icons.SAVE_ROUNDED,
-                            on_click=guardar,
-                            bgcolor=AZUL,
-                            color=BLANCO,
-                        ),
-                        mensaje,
-                    ],
-                ),
-            ),
+        contenido.controls = encabezado("Registrar cliente", "Introduce los datos del cliente") + [
+            tarjeta("Datos del cliente", [nombre, apellido, cedula, ft.Button("Guardar cliente", on_click=guardar), mensaje])
         ]
         mensaje.value = ""
 
     def mostrar_clientes():
-        controles = encabezado(
-            "Clientes registrados",
-            "Consulta la lista de usuarios de la biblioteca.",
-            ft.Icons.PEOPLE_ROUNDED,
-        )
-
+        controles = encabezado("Clientes", "Personas registradas en la biblioteca")
         if not biblioteca.clientes:
-            controles.append(
-                ft.Text("Todavía no hay clientes registrados.", color=GRIS)
-            )
-
+            controles.append(ft.Text("No hay clientes registrados.", color=GRIS))
         for cliente in biblioteca.clientes:
-            estado = "Habilitado" if cliente.habilitado else "Deshabilitado"
-
-            controles.append(
-                tarjeta_registro(
-                    f"{cliente.nombre} {cliente.apellido}",
-                    f"Cédula: {cliente.cedula}",
-                    ft.Icons.ACCOUNT_CIRCLE_ROUNDED,
-                    "#7C3AED",
-                    [
-                        ft.Text(f"Estado: {estado}", color=VERDE),
-                    ],
-                )
-            )
-
+            controles.append(tarjeta(
+                f"{cliente.nombre} {cliente.apellido}",
+                [ft.Text(f"Cédula: {cliente.cedula}"), ft.Text(f"Estado: {'Habilitado' if cliente.habilitado else 'Deshabilitado'}")],
+                [ft.TextButton("Borrar", on_click=lambda e, c=cliente.cedula: confirmar(
+                    "Borrar cliente", "¿Deseas borrar este cliente? Los clientes con préstamos en el historial no se pueden eliminar.",
+                    lambda: biblioteca.borrar_cliente(c), mostrar_clientes))]
+            ))
         contenido.controls = controles
         mensaje.value = ""
 
     def mostrar_prestamo():
-        isbn = ft.TextField(
-            label="ISBN del libro disponible",
-            prefix_icon=ft.Icons.MENU_BOOK,
-            border_radius=10,
-        )
-        cedula = ft.TextField(
-            label="Cédula del cliente",
-            prefix_icon=ft.Icons.BADGE_OUTLINED,
-            border_radius=10,
-        )
+        libros = [l for l in biblioteca.libros if l.estado == "Disponible"]
+        clientes = [c for c in biblioteca.clientes if c.habilitado]
+        libro = ft.Dropdown(label="Libro disponible", options=[ft.DropdownOption(key=l.isbn, text=f"{l.titulo} ({l.isbn})") for l in libros], expand=True)
+        cliente = ft.Dropdown(label="Cliente", options=[ft.DropdownOption(key=c.cedula, text=f"{c.nombre} {c.apellido} ({c.cedula})") for c in clientes], expand=True)
 
         def prestar(e):
-            if not isbn.value or not isbn.value.strip() or not cedula.value or not cedula.value.strip():
-                mostrar_mensaje("Introduce el ISBN y la cédula.", False)
+            if not libro.value or not cliente.value:
+                avisar("Selecciona un libro y un cliente.", False)
                 return
+            resultado = biblioteca.prestar_libro(libro.value, cliente.value)
+            avisar(resultado, resultado == "Préstamo realizado correctamente.")
+            if resultado == "Préstamo realizado correctamente.":
+                mostrar_prestamo()
+                avisar(resultado)
 
-            resultado = biblioteca.prestar_libro(
-                isbn.value.strip(),
-                cedula.value.strip(),
-            )
-            mostrar_mensaje(
-                resultado,
-                resultado == "Préstamo realizado correctamente.",
-            )
-
-        contenido.controls = encabezado(
-            "Préstamo de libros",
-            "Asigna un libro disponible a un cliente registrado.",
-            ft.Icons.SWAP_HORIZ_ROUNDED,
-        ) + [
-            ft.Container(
-                padding=22,
-                bgcolor=BLANCO,
-                border=ft.Border.all(1, "#E2E8F0"),
-                border_radius=14,
-                content=ft.Column(
-                    spacing=16,
-                    controls=[
-                        ft.Text(
-                            "Introduce los datos del préstamo.",
-                            color=GRIS,
-                        ),
-                        isbn,
-                        cedula,
-                        ft.Button(
-                            content="Confirmar préstamo",
-                            icon=ft.Icons.CHECK_CIRCLE_OUTLINE,
-                            on_click=prestar,
-                            bgcolor=AZUL,
-                            color=BLANCO,
-                        ),
-                        mensaje,
-                    ],
-                ),
-            ),
+        contenido.controls = encabezado("Préstamo", "Selecciona el libro y el cliente") + [
+            tarjeta("Nuevo préstamo", [libro, cliente, ft.Button("Registrar préstamo", on_click=prestar), mensaje])
         ]
         mensaje.value = ""
 
     def mostrar_devolucion():
-        isbn = ft.TextField(
-            label="ISBN del libro prestado",
-            prefix_icon=ft.Icons.MENU_BOOK,
-            border_radius=10,
-        )
+        isbn = ft.TextField(label="ISBN del libro")
 
         def devolver(e):
             if not isbn.value or not isbn.value.strip():
-                mostrar_mensaje("Introduce el ISBN del libro.", False)
+                avisar("Introduce el ISBN del libro.", False)
                 return
-
             resultado = biblioteca.devolver_libro(isbn.value.strip())
-            mostrar_mensaje(
-                resultado,
-                resultado == "Libro devuelto correctamente.",
-            )
+            avisar(resultado, resultado == "Libro devuelto correctamente.")
+            if resultado == "Libro devuelto correctamente.":
+                isbn.value = ""
+                page.update()
 
-        contenido.controls = encabezado(
-            "Devolución de libros",
-            "Registra la devolución de un libro prestado.",
-            ft.Icons.ASSIGNMENT_RETURN_ROUNDED,
-        ) + [
-            ft.Container(
-                padding=22,
-                bgcolor=BLANCO,
-                border=ft.Border.all(1, "#E2E8F0"),
-                border_radius=14,
-                content=ft.Column(
-                    spacing=16,
-                    controls=[
-                        isbn,
-                        ft.Button(
-                            content="Confirmar devolución",
-                            icon=ft.Icons.CHECK_CIRCLE_ROUNDED,
-                            on_click=devolver,
-                            bgcolor=AZUL,
-                            color=BLANCO,
-                        ),
-                        mensaje,
-                    ],
-                ),
-            ),
+        contenido.controls = encabezado("Devolución", "Registra la devolución de un libro") + [
+            tarjeta("Devolver libro", [isbn, ft.Button("Confirmar devolución", on_click=devolver), mensaje])
         ]
         mensaje.value = ""
 
-    def crear_boton_menu(nombre, icono, funcion):
-        boton = ft.Button(
-            content=nombre,
-            icon=icono,
-            on_click=lambda e: cambiar_seccion(nombre, icono, funcion),
-            bgcolor=AZUL_OSCURO,
-            color="#CBD5E1",
-            style=ft.ButtonStyle(
-                alignment=ft.Alignment.CENTER_LEFT,
-            ),
-        )
-        menu_botones.append((boton, nombre))
-        return boton
+    def mostrar_historial():
+        controles = encabezado("Historial", "Préstamos activos y libros devueltos")
+        if not biblioteca.prestamos:
+            controles.append(ft.Text("No hay préstamos registrados.", color=GRIS))
+        for p in list(biblioteca.prestamos):
+            isbn, cedula = p.get("isbn", ""), p.get("cedula", "")
+            fecha = p.get("fecha_prestamo", "Fecha no registrada")
+            estado = p.get("estado", "Activo")
+            libro = next((l for l in biblioteca.libros if l.isbn == isbn), None)
+            cliente = next((c for c in biblioteca.clientes if c.cedula == cedula), None)
+            titulo = libro.titulo if libro else f"Libro ISBN {isbn}"
+            nombre = f"{cliente.nombre} {cliente.apellido}" if cliente else f"Cliente {cedula}"
+            detalles = [
+                ft.Text(f"Cliente: {nombre}"), ft.Text(f"ISBN: {isbn}"),
+                ft.Text(f"Cédula: {cedula}"), ft.Text(f"Fecha préstamo: {fecha}"),
+                ft.Text(f"Fecha devolución: {p.get('fecha_devolucion') or 'Pendiente'}"),
+                ft.Text(f"Estado: {estado}", color=VERDE if estado == "Devuelto" else GRIS),
+            ]
+            acciones = []
+            if estado == "Devuelto":
+                acciones.append(ft.TextButton("Borrar registro", on_click=lambda e, i=isbn, c=cedula, f=fecha: confirmar(
+                    "Borrar registro", "¿Eliminar este préstamo devuelto del historial? Esta acción no se puede deshacer.",
+                    lambda: biblioteca.borrar_prestamo(i, c, f), mostrar_historial)))
+            controles.append(tarjeta(titulo, detalles, acciones))
+        contenido.controls = controles
+        mensaje.value = ""
+
+    secciones = [
+        ("Inicio", mostrar_inicio),
+        ("Registrar libro", mostrar_registro_libro),
+        ("Inventario", mostrar_libros),
+        ("Registrar cliente", mostrar_registro_cliente),
+        ("Clientes", mostrar_clientes),
+        ("Préstamos", mostrar_prestamo),
+        ("Devoluciones", mostrar_devolucion),
+        ("Historial", mostrar_historial),
+    ]
+
+    def navegar(nombre, funcion):
+        for boton, etiqueta in botones_menu:
+            boton.bgcolor = AZUL if etiqueta == nombre else "#0F172A"
+            boton.color = BLANCO
+        funcion()
+        page.update()
 
     menu = ft.Container(
-        width=245,
-        bgcolor=AZUL_OSCURO,
-        padding=18,
-        content=ft.Column(
-            spacing=12,
-            controls=[
-                ft.Container(
-                    padding=ft.Padding.only(top=8, bottom=20),
-                    content=ft.Row(
-                        spacing=10,
-                        controls=[
-                            ft.Container(
-                                content=ft.Icon(
-                                    ft.Icons.LOCAL_LIBRARY_ROUNDED,
-                                    color=BLANCO,
-                                    size=30,
-                                ),
-                                padding=10,
-                                bgcolor=AZUL,
-                                border_radius=12,
-                            ),
-                            ft.Column(
-                                spacing=3,
-                                controls=[
-                                    ft.Text(
-                                        "BIBLIOTECA",
-                                        color=BLANCO,
-                                        size=17,
-                                        weight=ft.FontWeight.BOLD,
-                                    ),
-                                    ft.Text(
-                                        "Sistema de gestión",
-                                        color="#CBD5E1",
-                                        size=11,
-                                    ),
-                                ],
-                            ),
-                        ],
-                    ),
-                ),
-                ft.Divider(color="#334155"),
-                crear_boton_menu(
-                    "Inicio", ft.Icons.DASHBOARD_ROUNDED, mostrar_inicio
-                ),
-                crear_boton_menu(
-                    "Registrar libro",
-                    ft.Icons.ADD_CIRCLE_ROUNDED,
-                    mostrar_registro_libro,
-                ),
-                crear_boton_menu(
-                    "Ver inventario",
-                    ft.Icons.MENU_BOOK_ROUNDED,
-                    mostrar_libros,
-                ),
-                crear_boton_menu(
-                    "Registrar cliente",
-                    ft.Icons.PERSON_ADD_ALT_1_ROUNDED,
-                    mostrar_registro_cliente,
-                ),
-                crear_boton_menu(
-                    "Ver clientes",
-                    ft.Icons.PEOPLE_ROUNDED,
-                    mostrar_clientes,
-                ),
-                crear_boton_menu(
-                    "Prestar libro",
-                    ft.Icons.SWAP_HORIZ_ROUNDED,
-                    mostrar_prestamo,
-                ),
-                crear_boton_menu(
-                    "Devolver libro",
-                    ft.Icons.ASSIGNMENT_RETURN_ROUNDED,
-                    mostrar_devolucion,
-                ),
-                ft.Container(expand=True),
-                ft.Divider(color="#334155"),
-                ft.Text(
-                    "Proyecto académico · Python + Flet",
-                    size=11,
-                    color="#CBD5E1",
-                ),
-            ],
-        ),
+        width=225, padding=16, bgcolor="#0F172A",
+        border=ft.Border(right=ft.BorderSide(1, "#1E293B")),
+        content=ft.Column(expand=True, spacing=8, controls=[
+            ft.Text("BIBLIOTECA", size=21, weight=ft.FontWeight.BOLD, color=BLANCO),
+            ft.Divider(color="#334155"),
+        ]),
     )
+    for nombre, funcion in secciones:
+        boton = ft.TextButton(nombre, on_click=lambda e, n=nombre, f=funcion: navegar(n, f), width=195, style=ft.ButtonStyle(color=BLANCO))
+        botones_menu.append((boton, nombre))
+        menu.content.controls.append(boton)
 
-    area_principal = ft.Container(
-        expand=True,
-        padding=25,
-        content=contenido,
-    )
-
-    page.add(
-        ft.Row(
-            spacing=0,
-            expand=True,
-            controls=[
-                menu,
-                area_principal,
-            ],
-        )
-    )
-
+    page.add(ft.Row(expand=True, spacing=0, controls=[
+        menu,
+        ft.Container(expand=True, padding=30, content=contenido),
+    ]))
     mostrar_inicio()
-    cambiar_seccion("Inicio", ft.Icons.DASHBOARD_ROUNDED, mostrar_inicio)
 
 
 if __name__ == "__main__":
