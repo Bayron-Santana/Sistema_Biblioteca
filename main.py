@@ -256,3 +256,15 @@ def main(page: ft.Page):
 
 if __name__ == "__main__":
     ft.run(main)
+
+    
+"""
+PROYECTO FINAL (CHALLENGE): SISTEMA DE BIBLIOTECA
+
+Integrantes:
+- Bayron Santana
+- Marco Atencio
+- Jason Navarro
+
+Asignatura: Programación III
+"""
